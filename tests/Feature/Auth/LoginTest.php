@@ -31,6 +31,23 @@ class LoginTest extends TestCase
         $this->assertApi($response, 'Login successful.', 200);
     }
 
+    public function test_authentication_tokens_expire_after_eight_hours(): void
+    {
+        $user = User::factory()->create();
+        $token = $user->createToken('test-token')->plainTextToken;
+        $issuedAt = now();
+
+        $this->travelTo($issuedAt->copy()->addHours(8)->subMinute());
+        $this->withToken($token)
+            ->getJson(route('auth.user'))
+            ->assertOk();
+
+        $this->travelTo($issuedAt->copy()->addHours(8)->addMinute());
+        $this->withToken($token)
+            ->getJson(route('auth.user'))
+            ->assertUnauthorized();
+    }
+
     /**
      * Test login with invalid credentials.
      */
