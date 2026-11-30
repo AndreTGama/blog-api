@@ -101,6 +101,11 @@ class Post extends Model
         return $this->hasMany(PostMeta::class);
     }
 
+    public function comments()
+    {
+        return $this->hasMany(Comment::class);
+    }
+
     /**
      * Get the categories associated with the post.
      *

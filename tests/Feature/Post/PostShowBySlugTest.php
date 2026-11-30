@@ -40,6 +40,34 @@ class PostShowBySlugTest extends TestCase
             ->assertJsonPath('data.id', $post->id);
     }
 
+    public function test_post_view_is_counted_again_after_24_hours_from_the_same_ip(): void
+    {
+        $post = Post::factory()->create(['views' => 0]);
+
+        $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.1'])
+            ->getJson(route('posts.show', $post->slug))
+            ->assertJsonPath('data.views', 1);
+
+        $this->travel(25)->hours();
+
+        $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.1'])
+            ->getJson(route('posts.show', $post->slug))
+            ->assertJsonPath('data.views', 2);
+    }
+
+    public function test_post_views_are_counted_separately_for_different_ips(): void
+    {
+        $post = Post::factory()->create(['views' => 0]);
+
+        $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.1'])
+            ->getJson(route('posts.show', $post->slug))
+            ->assertJsonPath('data.views', 1);
+
+        $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.2'])
+            ->getJson(route('posts.show', $post->slug))
+            ->assertJsonPath('data.views', 2);
+    }
+
     public function test_post_response_lists_published_translations(): void
     {
         $translationGroupId = (string) Str::uuid();

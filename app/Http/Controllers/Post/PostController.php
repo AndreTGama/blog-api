@@ -14,6 +14,7 @@ use App\Models\Post;
 use App\Responses\ApiResponse;
 use App\Services\Post\PostService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class PostController extends Controller
 {
@@ -67,12 +68,7 @@ class PostController extends Controller
      */
     public function show(Post $post, Request $request)
     {
-        $sessionKey = "viewed_posts.{$post->id}";
-
-        if (!$request->session()->has($sessionKey)) {
-            $post->increment('views');
-            $request->session()->put($sessionKey, true);
-        }
+        $this->recordPostView($post, $request);
 
         $data = $this->postService->show(post: $post);
         return ApiResponse::success(
@@ -80,6 +76,42 @@ class PostController extends Controller
             data: new PostResource($data),
             status: 200
         );
+    }
+
+    private function recordPostView(Post $post, Request $request): void
+    {
+        $ip = $request->ip();
+
+        if ($ip === null) {
+            return;
+        }
+
+        $now = now();
+        $cutoff = $now->copy()->subHours(24);
+        $visitorHash = hash_hmac('sha256', $ip, (string) config('app.key'));
+
+        DB::transaction(function () use ($post, $visitorHash, $now, $cutoff): void {
+            $updated = DB::table('post_viewers')
+                ->where('post_id', $post->id)
+                ->where('visitor_hash', $visitorHash)
+                ->where('last_viewed_at', '<=', $cutoff)
+                ->update(['last_viewed_at' => $now]);
+
+            if ($updated > 0) {
+                $post->increment('views');
+                return;
+            }
+
+            $inserted = DB::table('post_viewers')->insertOrIgnore([
+                'post_id' => $post->id,
+                'visitor_hash' => $visitorHash,
+                'last_viewed_at' => $now,
+            ]);
+
+            if ($inserted > 0) {
+                $post->increment('views');
+            }
+        });
     }
 
     /**
