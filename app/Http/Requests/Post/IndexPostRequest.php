@@ -29,8 +29,10 @@ class IndexPostRequest extends IndexRequest
             'order_direction' => ['sometimes', 'string', 'in:asc,desc'],
 
             'filters' => ['sometimes', 'array'],
-            'filters.search' => ['sometimes', 'string'],
+            'filters.search' => ['sometimes', 'string', 'max:255'],
             'filters.locale' => ['sometimes', 'string', 'in:pt,en'],
+            'filters.status' => ['sometimes', 'string', 'in:draft,published,archived'],
+            'filters.category_ids' => ['sometimes', 'string', 'max:4096'],
         ];
     }
 }

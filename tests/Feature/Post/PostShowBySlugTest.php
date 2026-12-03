@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Post;
 
+use App\Models\Category;
 use App\Models\Post;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
@@ -109,5 +110,71 @@ class PostShowBySlugTest extends TestCase
             ->assertJsonPath('data.items.0.id', $englishPost->id)
             ->assertJsonPath('data.items.0.locale', 'en')
             ->assertJsonCount(1, 'data.items');
+    }
+
+    public function test_post_index_search_matches_title_content_and_category_name(): void
+    {
+        $titlePost = Post::factory()->create([
+            'title' => 'TitleSearchNeedle',
+            'status' => 'published',
+        ]);
+        $contentPost = Post::factory()->create([
+            'content' => 'ContentSearchNeedle',
+            'status' => 'published',
+        ]);
+        $categoryPost = Post::factory()->create([
+            'title' => 'Unrelated article',
+            'status' => 'published',
+        ]);
+        $category = Category::factory()->create([
+            'name' => 'CategorySearchNeedle',
+        ]);
+        $categoryPost->categories()->attach($category);
+
+        foreach ([
+            'TitleSearchNeedle' => $titlePost,
+            'ContentSearchNeedle' => $contentPost,
+            'CategorySearchNeedle' => $categoryPost,
+        ] as $search => $expectedPost) {
+            $this->getJson(route('posts.index', [
+                'filters' => [
+                    'search' => $search,
+                    'status' => 'published',
+                ],
+            ]))
+                ->assertOk()
+                ->assertJsonCount(1, 'data.items')
+                ->assertJsonPath('data.items.0.id', $expectedPost->id);
+        }
+    }
+
+    public function test_post_index_filters_categories_and_paginates_published_results(): void
+    {
+        $firstCategory = Category::factory()->create();
+        $secondCategory = Category::factory()->create();
+        $otherCategory = Category::factory()->create();
+
+        $firstPost = Post::factory()->create(['status' => 'published']);
+        $firstPost->categories()->attach($firstCategory);
+        $secondPost = Post::factory()->create(['status' => 'published']);
+        $secondPost->categories()->attach($secondCategory);
+        $otherPost = Post::factory()->create(['status' => 'published']);
+        $otherPost->categories()->attach($otherCategory);
+        $draftPost = Post::factory()->create(['status' => 'draft']);
+        $draftPost->categories()->attach($firstCategory);
+
+        $this->getJson(route('posts.index', [
+            'limit' => 1,
+            'page' => 2,
+            'filters' => [
+                'category_ids' => "{$firstCategory->id},{$secondCategory->id}",
+                'status' => 'published',
+            ],
+        ]))
+            ->assertOk()
+            ->assertJsonCount(1, 'data.items')
+            ->assertJsonPath('data.pagination.current_page', 2)
+            ->assertJsonPath('data.pagination.last_page', 2)
+            ->assertJsonPath('data.pagination.total', 2);
     }
 }

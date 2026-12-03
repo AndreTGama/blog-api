@@ -40,8 +40,28 @@ class PostService
                     ->orWhereHas('author', function ($q) use ($searchTerm) {
                         $q->where('name', 'like', "%{$searchTerm}%")
                             ->orWhere('email', 'like', "%{$searchTerm}%");
+                    })
+                    ->orWhereHas('categories', function ($q) use ($searchTerm) {
+                        $q->where('name', 'like', "%{$searchTerm}%");
                     });
             });
+        }
+
+        if (!empty($dto->filters['status'])) {
+            $query->where('status', $dto->filters['status']);
+        }
+
+        if (!empty($dto->filters['category_ids'])) {
+            $categoryIds = array_values(array_filter(
+                array_map('trim', explode(',', $dto->filters['category_ids'])),
+                static fn (string $categoryId): bool => $categoryId !== '',
+            ));
+
+            if ($categoryIds !== []) {
+                $query->whereHas('categories', function ($q) use ($categoryIds) {
+                    $q->whereIn('categories.id', $categoryIds);
+                });
+            }
         }
 
         if (!empty($dto->filters['locale'])) {
