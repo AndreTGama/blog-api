@@ -11,12 +11,19 @@ class PostSeeder extends Seeder
      */
     public function run(): void
     {
-        \App\Models\Post::factory()->count(10)->afterCreating(function ($post) {
-            $categories = \App\Models\Category::inRandomOrder()->take(rand(1, 3))->pluck('id');
-            $post->categories()->attach($categories);
-            \App\Models\PostMeta::factory()->count(rand(1, 5))->create([
-                'post_id' => $post->id,
-            ]);
-        })->create();
+        \App\Models\Post::factory()
+            ->count(200)
+            ->sequence(
+                ['locale' => 'pt'],
+                ['locale' => 'en'],
+            )
+            ->afterCreating(function ($post) {
+                $categories = \App\Models\Category::inRandomOrder()->take(rand(1, 3))->pluck('id');
+                $post->categories()->attach($categories);
+                \App\Models\PostMeta::factory()->count(rand(1, 5))->create([
+                    'post_id' => $post->id,
+                ]);
+            })
+            ->create();
     }
 }
