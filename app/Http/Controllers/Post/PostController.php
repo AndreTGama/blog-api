@@ -44,6 +44,21 @@ class PostController extends Controller
     }
 
     /**
+     * Retrieve a paginated list of soft-deleted posts.
+     */
+    public function trashed(IndexPostRequest $request)
+    {
+        $this->authorize('viewTrashed', Post::class);
+        $data = $this->postService->index(dto: $request->toDTO(), onlyTrashed: true);
+
+        return ApiResponse::success(
+            message: 'Trashed posts retrieved successfully.',
+            data: new PaginatedResource($data, PostResource::class),
+            status: 200
+        );
+    }
+
+    /**
      * Store a newly created post in the database.
      *
      * @param StorePostRequest $request The request object containing the details of the post to be created.
@@ -161,6 +176,25 @@ class PostController extends Controller
         $this->postService->restore(post: $postResource);
         return ApiResponse::success(
             message: 'Post restored successfully.',
+            data: null,
+            status: 200
+        );
+    }
+
+    /**
+     * Permanently destroy a soft-deleted post.
+     *
+     * @param Post $postResource The soft-deleted post instance to be destroyed.
+     * @return \Illuminate\Http\JsonResponse A JSON response indicating the success of the operation.
+     */
+    public function destroy(Post $postResource)
+    {
+        abort_unless($postResource->trashed(), 409, 'Only trashed posts can be permanently destroyed.');
+        $this->authorize('forceDelete', $postResource);
+        $this->postService->destroy(post: $postResource);
+
+        return ApiResponse::success(
+            message: 'Post permanently destroyed.',
             data: null,
             status: 200
         );

@@ -17,6 +17,14 @@ class PostPolicy
     }
 
     /**
+     * Determine whether the user can view trashed posts.
+     */
+    public function viewTrashed(User $user): bool
+    {
+        return in_array($user->role?->name, ['admin', 'editor'], true);
+    }
+
+    /**
      * Determine whether the user can view the model.
      */
     public function view(User $user, Post $post): bool

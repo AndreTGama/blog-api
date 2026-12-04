@@ -26,9 +26,11 @@ class PostService
      * @param IndexDTO $dto The data transfer object containing filters and pagination parameters.
      * @return LengthAwarePaginator A paginated collection of posts matching the criteria.
      */
-    public function index(IndexDTO $dto): LengthAwarePaginator
+    public function index(IndexDTO $dto, bool $onlyTrashed = false): LengthAwarePaginator
     {
-        $query = Post::query();
+        $query = $onlyTrashed
+            ? Post::withTrashed()->whereNotNull('deleted_at')
+            : Post::query();
 
         if (!empty($dto->filters['search'])) {
             $searchTerm = $dto->filters['search'];
@@ -188,6 +190,12 @@ class PostService
     public function restore(Post $post): void
     {
         $post->restore();
+    }
+
+    public function destroy(Post $post): void
+    {
+        $post->categories()->detach();
+        $post->forceDelete();
     }
 
     private function storeCoverImage(UploadedFile $image): string
